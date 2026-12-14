@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<!-- 宣告文件類型為 HTML5 -->
+<html lang="zh-TW">
+<!-- 設定網頁語言為繁體中文 -->
+<head>
+    <!-- 設定字元編碼為 UTF-8，避免中文註解與介面出現亂碼 -->
+    <meta charset="UTF-8">
+    <!-- 設定行動裝置與桌機的視窗縮放比例 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- 設定瀏覽器分頁標題 -->
+    <title>圍巾拳擊手 - 30 秒手速測試</title>
+    <style>
+        /* 重置所有元素的內外距並改用 border-box 計算尺寸 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            /* 禁止連點時選取文字或圖片造成畫面干擾 */
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        /* 設定整頁背景與垂直水平置中排版 */
+        body {
+            font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: radial-gradient(circle at top, #38245c 0%, #160e26 70%);
+            color: #ffffff;
+            padding: 16px;
+            overflow: hidden;
+        }
+
+        /* 遊戲主卡片容器 */
+        .game-box {
+            width: 100%;
+            max-width: 480px;
+            background: rgba(255, 255, 255, 0.08);
+            border: 2px solid rgba(179, 136, 255, 0.55);
+            border-radius: 22px;
+            padding: 22px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+            text-align: center;
+            position: relative;
+        }
+
+        /* 遊戲主標題 */
+        h1 {
+            font-size: 24px;
+            margin-bottom: 14px;
+            letter-spacing: 1px;
+        }
+
+        /* 頂部資訊列：剩餘時間、點擊次數、每秒手速 */
+        .hud {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            background: rgba(0, 0, 0, 0.35);
+            padding: 12px;
+            border-radius: 14px;
+            margin-bottom: 16px;
+        }
+
+        /* 單一數值卡片 */
+        .hud-item span {
+            display: block;
+            font-size: 12px;
+            color: #cbb8f5;
+            margin-bottom: 4px;
+        }
+
+        /* 數值強調字體 */
+        .hud-item strong {
+            font-size: 24px;
+            color: #ffe66d;
+        }
+
+        /* 戰鬥舞台：玩家點擊此區域讓主角用圍巾攻擊 */
+        #arena {
+            position: relative;
+            width: 100%;
+            height: 310px;
+            border-radius: 16px;
+            background: radial-gradient(circle at center, #ffffff 35%, #e6e9f8 100%);
+            box-shadow: inset 0 0 24px rgba(22, 14, 38, 0.16);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            overflow: hidden;
+            touch-action: manipulation;
+        }
+
+        /* 舞台被按下的瞬間微縮，增加打擊手感 */
+        #arena:active {
+            transform: scale(0.99);
+        }
+
+        /* 主角 SVG 畫布尺寸與待機呼吸動畫 */
+        #character {
+            width: 270px;
+            height: 270px;
+            overflow: visible;
+            animation: idleBob 1.4s ease-in-out infinite;
+        }
+
+        /* 待機上下微幅晃動關鍵影格 */
+        @keyframes idleBob {
+            0%, 100% {
+                transform: translateY(0px);
+            }
+            50% {
+                transform: translateY(-6px);
+            }
+        }
+
+        /* 設定左右圍巾臂的變形原點與快速出拳過渡效果 */
+        #scarf-arm-left,
+        #scarf-arm-right {
+            transform-origin: 150px 136px;
+            transition: transform 0.07s cubic-bezier(0.2, 0.9, 0.3, 1.35);
+        }
+
+        /* 左側圍巾往前衝擊放大動畫 */
+        .attack-left {
+            transform: translate(-28px, 28px) scale(1.48) rotate(-16deg) !important;
+        }
+
+        /* 右側圍巾往前衝擊放大動畫 */
+        .attack-right {
+            transform: translate(28px, 28px) scale(1.48) rotate(16deg) !important;
+        }
+
+        /* 每次出拳在點擊處產生的衝擊光圈 */
+        .shockwave {
+            position: absolute;
+            width: 64px;
+            height: 64px;
+            border: 4px solid #6200ea;
+            border-radius: 50%;
+            pointer-events: none;
+            animation: shockwaveAnim 0.32s ease-out forwards;
+        }
+
+        /* 衝擊光圈擴散淡出動畫 */
+        @keyframes shockwaveAnim {
+            0% {
+                transform: translate(-50%, -50%) scale(0.25);
+                opacity: 0.95;
+            }
+            100% {
+                transform: translate(-50%, -50%) scale(1.9);
+                opacity: 0;
+            }
+        }
+
+        /* 每次出拳往上飄起的數字或文字提示 */
+        .hit-pop {
+            position: absolute;
+            font-size: 20px;
+            font-weight: 900;
+            color: #4a00b8;
+            text-shadow: 0 2px 6px rgba(255, 255, 255, 0.95);
+            pointer-events: none;
+            animation: hitPopAnim 0.45s ease-out forwards;
+        }
+
+        /* 命中提示上浮淡出動畫 */
+        @keyframes hitPopAnim {
+            0% {
+                transform: translate(-50%, -50%) scale(0.8);
+                opacity: 1;
+            }
+            100% {
+                transform: translate(-50%, -110%) scale(1.15);
+                opacity: 0;
+            }
+        }
+
+        /* 開始 / 重新開始按鈕 */
+        #start-btn {
+            margin-top: 16px;
+            width: 100%;
+            padding: 14px;
+            font-size: 18px;
+            font-weight: 700;
+            color: #ffffff;
+            background: linear-gradient(90deg, #651fff, #c51162);
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            box-shadow: 0 8px 20px rgba(101, 31, 255, 0.35);
+        }
+
+        /* 遊戲進行中禁用開始按鈕的樣式 */
+        #start-btn:disabled {
+            background: #555068;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        /* 30 秒結束後的結算覆蓋層 */
+        #result-overlay {
+            display: none;
+            position: absolute;
+            inset: 0;
+            background: rgba(18, 11, 32, 0.95);
+            border-radius: 20px;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            z-index: 20;
+        }
+
+        /* 結算畫面顯示時的排版 */
+        #result-overlay.show {
+            display: flex;
+        }
+
+        /* 結算稱號文字 */
+        #rank-text {
+            font-size: 28px;
+            color: #ffe66d;
+            margin: 12px 0;
+            font-weight: 800;
+        }
+
+        /* 結算數據段落 */
+        .result-line {
+            font-size: 18px;
+            margin: 6px 0;
+        }
+
+        /* 再玩一次按鈕 */
+        #retry-btn {
+            margin-top: 20px;
+            padding: 12px 28px;
+            font-size: 17px;
+            font-weight: 700;
+            color: #160e26;
+            background: #ffe66d;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <!-- 遊戲主容器 -->
+    <main class="game-box">
+        <h1>30 秒圍巾手速挑戰</h1>
+
+        <!-- 頂部狀態列 -->
+        <section class="hud" aria-label="遊戲數據">
+            <div class="hud-item">
+                <span>剩餘時間</span>
+                <strong id="timer">30.0s</strong>
+            </div>
+            <div class="hud-item">
+                <span>攻擊次數</span>
+                <strong id="hits">0</strong>
+            </div>
+            <div class="hud-item">
+                <span>每秒點擊</span>
+                <strong id="cps">0.0</strong>
+            </div>
+        </section>
+
+        <!-- 戰鬥舞台：直接用內嵌 SVG 繪製主角，無需外部圖檔 -->
+        <section id="arena" title="點擊這裡讓圍巾往前攻擊">
+            <svg id="character" viewBox="0 0 300 300" xmlns="http://www.w3.org/2000/svg">
+                <!-- 地面陰影 -->
+                <ellipse cx="150" cy="274" rx="56" ry="11" fill="rgba(20, 15, 35, 0.18)" />
+
+                <!-- 雙腿與鞋子 -->
+                <g id="legs">
+                    <!-- 左腿深色長褲 -->
+                    <path d="M128 206 L117 234 L125 259 L140 259 L136 234 L144 206 Z" fill="#1e2236" />
+                    <!-- 左鞋 -->
+                    <path d="M111 257 L140 257 L140 269 L107 269 Q107 259 111 257 Z" fill="#141726" />
+                    <rect x="107" y="265" width="31" height="5" fill="#dfe6f7" />
+
+                    <!-- 右腿深色長褲 -->
+                    <path d="M155 206 L163 234 L161 259 L177 259 L179 234 L170 206 Z" fill="#1e2236" />
+                    <!-- 右鞋 -->
+                    <path d="M156 251 L183 251 L183 272 L154 272 Z" fill="#141726" />
+                    <rect x="160" y="254" width="18" height="6" rx="2" fill="#9fa8da" />
+                    <rect x="154" y="267" width="29" height="5" fill="#dfe6f7" />
+                </g>
+
+                <!-- 身體與紅背心 -->
+                <g id="body">
+                    <!-- 黑色內搭上衣 -->
+                    <path d="M122 150 L178 150 L174 206 L126 206 Z" fill="#23273d" />
+                    <!-- 胸前白色骷髏塗鴉 -->
+                    <circle cx="146" cy="180" r="10" fill="#ffffff" />
+                    <path d="M140 177 L144 181 M144 177 L140 181 M148 177 L152 181 M152 177 L148 181" stroke="#23273d" stroke-width="2" />
+                    <rect x="142" y="187" width="8" height="6" fill="#ffffff" />
+                    <!-- 紅色無袖背心左右片 -->
+                    <path d="M122 150 L140 150 L138 199 L120 195 Z" fill="#e53935" />
+                    <path d="M160 150 L178 150 L180 195 L162 199 Z" fill="#e53935" />
+                    <!-- 背心金色徽章 -->
+                    <circle cx="168" cy="168" r="5" fill="#ffd54f" />
+                </g>
+
+                <!-- 腰帶與骷髏扣環 -->
+                <g id="belt">
+                    <rect x="122" y="197" width="56" height="12" rx="4" fill="#311b92" />
+                    <circle cx="148" cy="203" r="9" fill="#cfd8dc" stroke="#37474f" stroke-width="1.5" />
+                    <circle cx="145" cy="202" r="2" fill="#37474f" />
+                    <circle cx="151" cy="202" r="2" fill="#37474f" />
+                    <circle cx="123" cy="204" r="5" fill="#ffca28" />
+                </g>
+
+                <!-- 雙手與紫色露指手套 -->
+                <g id="hands">
+                    <!-- 左側舉拳 -->
+                    <path d="M122 155 L102 175 L112 185 L128 168 Z" fill="#23273d" />
+                    <circle cx="106" cy="172" r="11" fill="#4a148c" />
+                    <circle cx="112" cy="168" r="5" fill="#f3cbb8" />
+
+                    <!-- 右側手掌 -->
+                    <path d="M178 155 L198 178 L188 186 L172 168 Z" fill="#23273d" />
+                    <circle cx="195" cy="182" r="11" fill="#4a148c" />
+                    <circle cx="192" cy="188" r="5" fill="#f3cbb8" />
+                </g>
+
+                <!-- 左側圍巾巨大拳套（向前攻擊動畫目標） -->
+                <g id="scarf-arm-left">
+                    <path d="M125 135 Q85 95 62 125 L42 165 L68 175 L82 140 Q100 120 128 145 Z" fill="#d1c4e9" />
+                    <path d="M108 118 Q88 102 72 116 L84 134 Q96 122 115 135 Z" fill="#311b92" />
+                    <path d="M62 125 C40 135 28 165 36 185 C44 198 62 195 72 182 L82 155 Z" fill="#250e52" />
+                    <path d="M36 172 Q42 188 58 188" stroke="#140630" stroke-width="4" fill="none" stroke-linecap="round" />
+                </g>
+
+                <!-- 右側圍巾巨大拳套（向前攻擊動畫目標） -->
+                <g id="scarf-arm-right">
+                    <path d="M175 135 Q215 95 238 125 L258 165 L232 175 L218 140 Q200 120 172 145 Z" fill="#311b92" />
+                    <path d="M192 118 Q212 102 228 116 L216 134 Q204 122 185 135 Z" fill="#d1c4e9" />
+                    <path d="M238 125 C260 135 272 165 264 185 C256 198 238 195 228 182 L218 155 Z" fill="#250e52" />
+                    <path d="M264 172 Q258 188 242 188" stroke="#140630" stroke-width="4" fill="none" stroke-linecap="round" />
+                </g>
+
+                <!-- 脖子紫白相間圍巾圈 -->
+                <g id="scarf-neck">
+                    <path d="M115 132 Q150 152 185 132 L188 152 Q150 174 112 152 Z" fill="#311b92" />
+                    <path d="M126 138 L136 142 L134 161 L123 157 Z" fill="#d1c4e9" />
+                    <path d="M146 144 L156 144 L156 164 L146 164 Z" fill="#d1c4e9" />
+                    <path d="M166 142 L176 138 L178 157 L168 161 Z" fill="#d1c4e9" />
+                </g>
+
+                <!-- 頭部、五官與深藍斜瀏海 -->
+                <g id="head">
+                    <!-- 左耳 -->
+                    <circle cx="113" cy="122" r="9" fill="#e5b8a3" />
+                    <!-- 臉型 -->
+                    <path d="M115 95 C115 130 128 145 150 145 C172 145 185 130 185 95 C185 68 115 68 115 95 Z" fill="#f5cbb7" />
+                    <!-- 露出的眼睛 -->
+                    <ellipse cx="133" cy="118" rx="9" ry="11" fill="#ffffff" />
+                    <circle cx="135" cy="118" r="2.5" fill="#111111" />
+                    <!-- 嘴角線條 -->
+                    <path d="M146 132 Q151 136 156 132" stroke="#8d5b4c" stroke-width="2" fill="none" stroke-linecap="round" />
+                    <!-- 側邊剃短鬢角 -->
+                    <path d="M115 95 L122 95 L122 118 L115 112 Z" fill="#90a4ae" />
+                    <!-- 深藍斜瀏海 -->
+                    <path d="M112 96 C105 65 135 50 162 56 C188 62 196 88 194 115 C182 122 168 122 158 116 C162 124 166 128 166 128 C148 128 132 118 122 104 C118 106 114 102 112 96 Z" fill="#0d213a" />
+                    <!-- 髮絲高光 -->
+                    <path d="M126 66 Q148 56 170 68" stroke="#1c3b63" stroke-width="4" fill="none" stroke-linecap="round" />
+                </g>
+            </svg>
+        </section>
+
+        <!-- 開始遊戲按鈕 -->
+        <button id="start-btn" type="button">開始 30 秒挑戰</button>
+
+        <!-- 遊戲結束結算畫面 -->
+        <div id="result-overlay" role="dialog" aria-modal="true" aria-labelledby="rank-text">
+            <h2>30 秒時間到！</h2>
+            <div id="rank-text">手速稱號</div>
+            <p class="result-line">總攻擊次數：<strong id="final-hits">0</strong> 下</p>
+            <p class="result-line">平均手速：<strong id="final-cps">0.0</strong> 次/秒</p>
+            <button id="retry-btn" type="button">再玩一次</button>
+        </div>
+    </main>
+
+    <script>
+        // 取得遊戲畫面與互動元素參考
+        const arena = document.getElementById("arena");
+        const timerEl = document.getElementById("timer");
+        const hitsEl = document.getElementById("hits");
+        const cpsEl = document.getElementById("cps");
+        const startBtn = document.getElementById("start-btn");
+        const retryBtn = document.getElementById("retry-btn");
+        const resultOverlay = document.getElementById("result-overlay");
+        const finalHitsEl = document.getElementById("final-hits");
+        const finalCpsEl = document.getElementById("final-cps");
+        const rankTextEl = document.getElementById("rank-text");
+        const scarfLeft = document.getElementById("scarf-arm-left");
+        const scarfRight = document.getElementById("scarf-arm-right");
+
+        // 遊戲常數與狀態變數
+        const GAME_DURATION = 30.0;
+        let timeLeft = GAME_DURATION;
+        let hitCount = 0;
+        let isRunning = false;
+        let useLeftScarf = true;
+        let countdownId = null;
+        let retractTimerId = null;
+
+        // 啟動 30 秒倒數計時並重置分數
+        function startGame() {
+            clearInterval(countdownId);
+            clearTimeout(retractTimerId);
+
+            timeLeft = GAME_DURATION;
+            hitCount = 0;
+            isRunning = true;
+            useLeftScarf = true;
+
+            timerEl.textContent = `${timeLeft.toFixed(1)}s`;
+            hitsEl.textContent = "0";
+            cpsEl.textContent = "0.0";
+            startBtn.disabled = true;
+            startBtn.textContent = "狂點舞台發動圍巾攻擊！";
+            resultOverlay.classList.remove("show");
+
+            // 每 0.1 秒更新剩餘時間與即時每秒點擊數（CPS）
+            countdownId = setInterval(() => {
+                timeLeft = Math.max(0, +(timeLeft - 0.1).toFixed(1));
+                timerEl.textContent = `${timeLeft.toFixed(1)}s`;
+
+                const elapsed = GAME_DURATION - timeLeft;
+                if (elapsed > 0) {
+                    cpsEl.textContent = (hitCount / elapsed).toFixed(1);
+                }
+
+                if (timeLeft <= 0) {
+                    finishGame();
+                }
+            }, 100);
+        }
+
+        // 播放左右圍巾輪流往前攻擊動畫並累積點擊數
+        function handleArenaAttack(event) {
+            // 若尚未開始計時，第一次點擊舞台時自動開局並計入第一下
+            if (!isRunning) {
+                startGame();
+            }
+
+            hitCount += 1;
+            hitsEl.textContent = String(hitCount);
+
+            // 重置前次收回計時器，避免高頻連點時動畫卡住
+            clearTimeout(retractTimerId);
+            scarfLeft.classList.remove("attack-left");
+            scarfRight.classList.remove("attack-right");
+
+            // 強制瀏覽器重新計算樣式，確保同一側圍巾能連續觸發動畫
+            void scarfLeft.offsetWidth;
+
+            if (useLeftScarf) {
+                scarfLeft.classList.add("attack-left");
+            } else {
+                scarfRight.classList.add("attack-right");
+            }
+            useLeftScarf = !useLeftScarf;
+
+            // 80 毫秒後收回圍巾到待機位置
+            retractTimerId = setTimeout(() => {
+                scarfLeft.classList.remove("attack-left");
+                scarfRight.classList.remove("attack-right");
+            }, 80);
+
+            spawnEffects(event);
+        }
+
+        // 在點擊位置生成衝擊光圈與跳字特效，完成後自動移除 DOM 節點
+        function spawnEffects(event) {
+            const rect = arena.getBoundingClientRect();
+            const x = event.clientX - rect.left;
+            const y = event.clientY - rect.top;
+
+            const wave = document.createElement("div");
+            wave.className = "shockwave";
+            wave.style.left = `${x}px`;
+            wave.style.top = `${y}px`;
+            arena.appendChild(wave);
+
+            const pop = document.createElement("div");
+            pop.className = "hit-pop";
+            const labels = ["+1", "重擊！", "連打！", "圍巾拳！"];
+            pop.textContent = labels[hitCount % labels.length];
+            pop.style.left = `${x}px`;
+            pop.style.top = `${y}px`;
+            arena.appendChild(pop);
+
+            setTimeout(() => {
+                wave.remove();
+                pop.remove();
+            }, 460);
+        }
+
+        // 依 30 秒總點擊次數計算平均手速並顯示結算評價
+        function finishGame() {
+            isRunning = false;
+            clearInterval(countdownId);
+            clearTimeout(retractTimerId);
+
+            scarfLeft.classList.remove("attack-left");
+            scarfRight.classList.remove("attack-right");
+
+            startBtn.disabled = false;
+            startBtn.textContent = "開始 30 秒挑戰";
+
+            const avgCps = (hitCount / GAME_DURATION).toFixed(1);
+            finalHitsEl.textContent = String(hitCount);
+            finalCpsEl.textContent = avgCps;
+
+            if (hitCount >= 240) {
+                rankTextEl.textContent = "殘影圍巾宗師";
+            } else if (hitCount >= 170) {
+                rankTextEl.textContent = "疾風連擊高手";
+            } else if (hitCount >= 100) {
+                rankTextEl.textContent = "敏捷街頭拳手";
+            } else {
+                rankTextEl.textContent = "熱身完成，再接再厲";
+            }
+
+            resultOverlay.classList.add("show");
+        }
+
+        // 綁定開始、重玩與舞台連點事件（pointerdown 支援滑鼠與觸控低延遲連點）
+        startBtn.addEventListener("click", startGame);
+        retryBtn.addEventListener("click", startGame);
+        arena.addEventListener("pointerdown", handleArenaAttack);
+    </script>
+</body>
+</html>
